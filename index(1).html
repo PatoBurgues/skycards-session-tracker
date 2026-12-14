@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<title>SkyCards session</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:640px;padding:16px;font:16px/1.4 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 16px}
+h2{font-size:16px;margin:20px 0 8px}
+label{display:block;margin:0 0 8px}
+input[type=text],input[type=number],input[type=date]{display:block;width:100%;padding:6px;font:inherit;font-size:16px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:3px 4px}
+td input{width:100%;padding:4px;font:inherit;font-size:16px}
+button{font:inherit;padding:8px 14px;margin:4px 8px 4px 0}
+dl{display:grid;grid-template-columns:auto auto;justify-content:start;gap:2px 16px;margin:0}
+dd{margin:0}
+#msg{min-height:1.4em}
+</style>
+</head>
+<body>
+<h1>SkyCards session</h1>
+<form id="f" novalidate>
+  <label>Name <input type="text" id="name" autocomplete="off"></label>
+  <label>Date <input type="date" id="date"></label>
+
+  <h2>Catches</h2>
+  <label><input type="radio" name="mode" value="Counted" checked> Counted</label>
+  <label><input type="radio" name="mode" value="Coins"> From coins</label>
+  <label id="countBox">Catches counted <input type="number" id="catches" min="0" inputmode="numeric"></label>
+
+  <h2>Coins</h2>
+  <label>Before <input type="number" id="cb" inputmode="numeric"></label>
+  <label>After <input type="number" id="ca" inputmode="numeric"></label>
+  <label><input type="checkbox" id="b30"> 30-min boost (75)</label>
+  <label><input type="checkbox" id="b2h"> 2-h boost (150)</label>
+
+  <h2>Items</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Before</th><th>After</th><th>Used</th></tr></thead>
+    <tbody id="items"></tbody>
+  </table>
+</form>
+
+<h2>Result</h2>
+<dl>
+  <dt>Catches</dt><dd id="sCatch">–</dd>
+  <dt>Coins earned</dt><dd id="sEarn">–</dd>
+  <dt>Perfect catches</dt><dd id="sPerf">–</dd>
+  <dt>Items gained</dt><dd id="sGain">–</dd>
+  <dt>Drop rate</dt><dd id="sRate">–</dd>
+</dl>
+<dl id="rates" style="margin-top:8px"></dl>
+
+<p><button id="send" type="button">Add to sheet</button></p>
+<p id="msg" role="status"></p>
+
+<script>
+{
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwQS3NvgrW1Lh6SavtpLJq7sNymHFD6F3lz6v7UTaHMXeVODP6wsy10PQk42U__oajS9Q/exec';
+const ITEMS=[['cany','CAny'],['cag','CAgain'],['stab','Stab'],['bsky','BSky'],['free','Free Ticket'],['radar','Radar Exp.']];
+const $=id=>document.getElementById(id);
+
+const cell=(id,l)=>`<td><input type="number" id="${id}" min="0" inputmode="numeric" aria-label="${l}"></td>`;
+$('items').innerHTML=`<tr><td>All items</td>${cell('allB','All items before')}${cell('allA','All items after')}<td></td></tr>`+
+  ITEMS.map(([k,n])=>`<tr><td>${n}</td>${cell(k+'B',n+' before')}${cell(k+'A',n+' after')}${cell(k+'U',n+' used')}</tr>`).join('');
+
+const d=new Date();
+$('date').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+try{const n=localStorage.getItem('sc_name');if(n)$('name').value=n}catch(e){}
+
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+const num=id=>{const v=$(id).value.trim();return v===''?null:Number(v)};
+const z=v=>v||0;
+const pct=v=>v==null||!isFinite(v)?'–':(v*100).toFixed(1)+'%';
+const allOf=(id,suf)=>{const v=num(id);if(v!=null)return v;const xs=ITEMS.map(([k])=>num(k+suf)).filter(x=>x!=null);return xs.length?xs.reduce((a,b)=>a+b,0):null};
+function showSums(){const b=allOf('allB','B'),a=allOf('allA','A');$('allB').placeholder=num('allB')==null&&b!=null?b:'';$('allA').placeholder=num('allA')==null&&a!=null?a:''}
+
+function calc(){
+  $('countBox').hidden=mode()==='Coins';
+  showSums();
+  const spent=($('b30').checked?75:0)+($('b2h').checked?150:0);
+  const cb=num('cb'),ca=num('ca');
+  const earned=cb==null&&ca==null?null:z(ca)-z(cb)+spent;
+  const perf=earned==null?null:earned/2;
+  const catches=mode()==='Coins'?perf:num('catches');
+  const used=ITEMS.reduce((s,[k])=>s+z(num(k+'U')),0);
+  const ab=allOf('allB','B'),aa=allOf('allA','A');
+  const gain=ab==null&&aa==null?null:z(aa)-z(ab)+used;
+  const ok=catches>0;
+  $('sCatch').textContent=catches==null?'–':catches;
+  $('sEarn').textContent=earned==null?'–':earned;
+  $('sPerf').textContent=perf==null?'–':perf;
+  $('sGain').textContent=gain==null?'–':gain;
+  $('sRate').textContent=ok&&gain!=null?pct(gain/catches):'–';
+  $('rates').innerHTML=ITEMS.map(([k,s])=>{const g=z(num(k+'A'))-z(num(k+'B'))+z(num(k+'U'));return `<dt>${s}</dt><dd>${ok?pct(g/catches):'–'}</dd>`}).join('');
+}
+$('f').addEventListener('input',calc);
+$('f').addEventListener('change',calc);
+$('f').addEventListener('submit',e=>e.preventDefault());
+
+function rowValues(){
+  const m=mode();
+  const r=[$('name').value.trim()||null,$('date').value||null,m,m==='Counted'?num('catches'):null,num('cb'),num('ca'),$('b30').checked,$('b2h').checked,allOf('allB','B'),allOf('allA','A')];
+  ITEMS.forEach(([k])=>r.push(num(k+'B'),num(k+'A'),num(k+'U')));
+  return r;
+}
+function problem(){
+  if(num('cb')==null||num('ca')==null) return 'Coins before and after are required.';
+  if(mode()==='Counted'&&!(num('catches')>0)) return 'Catches counted is required.';
+  return '';
+}
+const say=t=>{$('msg').textContent=t};
+
+function clearCounts(){
+  $('cb').value=$('ca').value;$('ca').value='';
+  $('allB').value=$('allA').value;$('allA').value='';
+  ITEMS.forEach(([k])=>{$(k+'B').value=$(k+'A').value;$(k+'A').value='';$(k+'U').value=''});
+  $('catches').value='';$('b30').checked=false;$('b2h').checked=false;
+  calc();
+}
+
+$('send').onclick=async()=>{
+  const pr=problem();if(pr){say(pr);return}
+  const b=$('send');b.disabled=true;say('Adding…');
+  try{
+    const res=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify({row:rowValues()})});
+    const out=await res.json();
+    if(!out.ok) throw new Error(out.error||'Unknown error');
+    try{localStorage.setItem('sc_name',$('name').value.trim())}catch(e){}
+    say(`Added to row ${out.row}.`);
+    clearCounts();
+  }catch(err){
+    say('Error: '+String(err&&err.message||err).slice(0,160));
+  }finally{b.disabled=false}
+};
+
+calc();
+}
+</script>
+</body>
+</html>
