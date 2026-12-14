@@ -50,6 +50,7 @@ dd{margin:0}
 <dl>
   <dt>Catches</dt><dd id="sCatch">–</dd>
   <dt>Coins earned</dt><dd id="sEarn">–</dd>
+  <dt>Liquid coin gain</dt><dd id="sNet">–</dd>
   <dt>Perfect catches</dt><dd id="sPerf">–</dd>
   <dt>Items gained</dt><dd id="sGain">–</dd>
   <dt>Drop rate</dt><dd id="sRate">–</dd>
@@ -94,6 +95,7 @@ function calc(){
   const ok=catches>0;
   $('sCatch').textContent=catches==null?'–':catches;
   $('sEarn').textContent=earned==null?'–':earned;
+  $('sNet').textContent=earned==null?'–':z(ca)-z(cb);
   $('sPerf').textContent=perf==null?'–':perf;
   $('sGain').textContent=gain==null?'–':gain;
   $('sRate').textContent=ok&&gain!=null?pct(gain/catches):'–';
