@@ -35,6 +35,7 @@ dd{margin:0}
   <h2>Coins</h2>
   <label>Before <input type="number" id="cb" inputmode="numeric"></label>
   <label>After <input type="number" id="ca" inputmode="numeric"></label>
+  <label>Other expenses <input type="number" id="oth" min="0" inputmode="numeric"></label>
   <label><input type="checkbox" id="b30"> 30-min boost (75)</label>
   <label><input type="checkbox" id="b2h"> 2-h boost (150)</label>
 
@@ -82,7 +83,7 @@ function showSums(){const b=allOf('allB','B'),a=allOf('allA','A');$('allB').plac
 function calc(){
   $('countBox').hidden=mode()==='Coins';
   showSums();
-  const spent=($('b30').checked?75:0)+($('b2h').checked?150:0);
+  const spent=($('b30').checked?75:0)+($('b2h').checked?150:0)+z(num('oth'));
   const cb=num('cb'),ca=num('ca');
   const earned=cb==null&&ca==null?null:z(ca)-z(cb)+spent;
   const perf=earned==null?null:earned/2;
@@ -106,6 +107,7 @@ function rowValues(){
   const m=mode();
   const r=[$('name').value.trim()||null,$('date').value||null,m,m==='Counted'?num('catches'):null,num('cb'),num('ca'),$('b30').checked,$('b2h').checked,allOf('allB','B'),allOf('allA','A')];
   ITEMS.forEach(([k])=>r.push(num(k+'B'),num(k+'A'),num(k+'U')));
+  r.push(num('oth'));
   return r;
 }
 function problem(){
@@ -119,7 +121,7 @@ function clearCounts(){
   $('cb').value=$('ca').value;$('ca').value='';
   $('allB').value=$('allA').value;$('allA').value='';
   ITEMS.forEach(([k])=>{$(k+'B').value=$(k+'A').value;$(k+'A').value='';$(k+'U').value=''});
-  $('catches').value='';$('b30').checked=false;$('b2h').checked=false;
+  $('catches').value='';$('oth').value='';$('b30').checked=false;$('b2h').checked=false;
   calc();
 }
 
